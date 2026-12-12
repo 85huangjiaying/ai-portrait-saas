@@ -1,0 +1,23 @@
+{
+  "id": "bambi-core",
+  "name": "焦糖小鹿",
+  "subtitle": "美拉德色系，秋天限定的温柔",
+  "tags": ["流行", "美拉德"],
+  "cover": "/samples/bambi-core.jpg",
+  "enabled": true,
+  "order": 5,
+  "aspectRatios": ["3:4", "1:1", "9:16"],
+  "estimatedSeconds": 40,
+  "promptFile": "prompt.md",
+  "params": {
+    "size": "2K",
+    "guidance": "portrait",
+    "variations": [
+      "中景，人物微笑直视镜头，逆光勾出发丝",
+      "近景，人物低头看手边的落叶，侧脸柔和",
+      "半身，人物侧脸看向远处，毛绒开衫质感清楚",
+      "七分身，人物坐在落叶堆里，画面偏右留白"
+    ],
+    "negative": "文字，Logo，水印，斑点过度夸张，兽耳，多余手指"
+  }
+}
