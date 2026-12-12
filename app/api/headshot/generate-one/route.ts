@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest} from "next/server";
 import sharp from "sharp";
 import { generateOne, providerName, UpstreamError} from "@/lib/providers";
+import { inlineResultImage} from "@/lib/result-image";
 import { defaultHint} from "@/lib/headshot/planner";
 import {
 ASPECT_SIZE,
@@ -76,25 +77,6 @@ return image;
 }
 }
 
-/**
-* 把成片水平翻转，修复生图模型镜像人脸导致的「像又不像」。
-* 无本地落盘：下载上游图片、翻转后以 data URL 返回；失败则返回原 URL。
-* 注：sharp 的水平翻转是 flop()，flip() 是垂直翻转（原队列代码误用了 flip）。
-*/
-async function mirrorResult(url: string): Promise<string> {
-if (!/^https?:\/\//i.test(url)) return url;
-try {
-const res = await fetch(url, { signal: AbortSignal.timeout(30_000)});
-if (!res.ok) return url;
-const buf = Buffer.from(await res.arrayBuffer());
-const out = await sharp(buf).flop().jpeg({ quality: 92}).toBuffer();
-return `data:image/jpeg;base64,${out.toString("base64")}`;
-} catch (e) {
-console.warn(`[headshot] mirror skipped: ${(e as Error).message}`);
-return url;
-}
-}
-
 export async function POST(request: NextRequest) {
 const ip =
 request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
@@ -157,7 +139,7 @@ styleId: style.id,
 index,
 });
 
-const url = mirror? await mirrorResult(out.url): out.url;
+const url = await inlineResultImage(out.url, { mirror});
 const [w, h] = ASPECT_SIZE[aspectRatio].split("x").map(Number);
 
 return NextResponse.json({

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { compilePrompt, getSkill, getVariation } from "@/lib/skills";
 import { generateOne, providerName, UpstreamError } from "@/lib/providers";
+import { inlineResultImage } from "@/lib/result-image";
 import type { AspectRatio, IdentityStrength } from "@/lib/types";
 
 /* ============================================================
@@ -132,11 +133,13 @@ export async function POST(request: NextRequest) {
     });
 
     const dims = ASPECT_DIMS[aspectRatio];
+    // 服务端中转成 data URL，避免前端直连上游图片域名失败/过期
+    const url = await inlineResultImage(out.url);
     return NextResponse.json({
       ok: true,
       data: {
         index,
-        url: out.url,
+        url,
         width: dims.width,
         height: dims.height,
         likeness: estimateLikeness(index),
