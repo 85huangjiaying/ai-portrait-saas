@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest} from "next/server";
 import sharp from "sharp";
 import { generateOne, providerName, UpstreamError} from "@/lib/providers";
 import { inlineResultImage} from "@/lib/result-image";
+import { assertGeneration} from "@/lib/accounts";
+import { requireUser} from "@/lib/http";
 import { defaultHint} from "@/lib/headshot/planner";
 import {
 ASPECT_SIZE,
@@ -92,6 +94,11 @@ body = (await request.json()) as Record<string, unknown>;
 return fail(400, "INVALID_PAYLOAD", "请求体不是合法 JSON");
 }
 
+const auth = await requireUser(request);
+if ("response" in auth) return auth.response;
+if (!(await assertGeneration(auth.user.id, body.generationId))) {
+return fail(402, "NO_CREDITS", "额度不足或生成登记已过期，请重新开始");
+}
 const styleId = typeof body.styleId === "string"? body.styleId: "";
 const image = typeof body.image === "string"? body.image: "";
 const aspectRatio = (typeof body.aspectRatio === "string"? body.aspectRatio: "3:4") as HeadshotAspect;
