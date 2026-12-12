@@ -1,30 +1,29 @@
 import type { NextRequest } from "next/server";
-import { isPhone, issueOtp } from "@/lib/accounts";
+import { isEmail, issueOtp } from "@/lib/accounts";
 import { fail, ok } from "@/lib/http";
-import { aliyunSendCode, smsConfigured, smsMock } from "@/lib/sms";
-import { query } from "@/lib/db";
+import { mailConfigured, mailMock, sendCodeEmail } from "@/lib/mail";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
-  const body = (await request.json().catch(() => ({}))) as { phone?: string };
-  const phone = String(body.phone || "").trim();
-  if (!isPhone(phone)) return fail(400, "INVALID_PHONE", "请输入正确的 11 位手机号");
+  const body = (await request.json().catch(() => ({}))) as { email?: string };
+  const email = String(body.email || "").trim().toLowerCase();
+  if (!isEmail(email)) return fail(400, "INVALID_EMAIL", "请输入正确的邮箱地址");
 
-  const issued = await issueOtp(phone);
+  const issued = await issueOtp(email);
   if ("error" in issued) return fail(429, "TOO_FREQUENT", issued.error);
 
-  if (smsConfigured()) {
-    // 验证码由阿里云生成核验，本站只做频控登记
-    await query("UPDATE otp_codes SET code_hash='aliyun' WHERE phone=$1", [phone]);
-    const sent = await aliyunSendCode(phone);
-    if (!sent.ok) return fail(502, "SMS_FAILED", sent.message || "短信发送失败，稍后再试");
-    return ok({ sent: true });
-  }
-  if (smsMock()) {
-    console.log(`[sms-mock] ${phone} 验证码 ${issued.code}`);
+  if (mailMock()) {
+    console.log(`[mail-mock] ${email} 验证码 ${issued.code}`);
     return ok({ sent: true, devCode: issued.code });
   }
-  return fail(503, "SMS_NOT_CONFIGURED", "短信服务还没开通，请联系客服");
+  if (!mailConfigured()) return fail(503, "MAIL_NOT_CONFIGURED", "邮件服务还没开通，请联系客服");
+  try {
+    await sendCodeEmail(email, issued.code);
+  } catch (e) {
+    console.error("[mail] send failed", e);
+    return fail(502, "MAIL_FAILED", "验证码邮件发送失败，稍后再试");
+  }
+  return ok({ sent: true });
 }

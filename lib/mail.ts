@@ -1,0 +1,31 @@
+/**
+* 邮箱验证码发送（免费方案）：QQ 邮箱 SMTP。
+* 环境变量：SMTP_USER（发信邮箱）、SMTP_PASS（QQ 邮箱 SMTP 授权码，不是登录密码）
+* 可选：SMTP_HOST（默认 smtp.qq.com）、SMTP_PORT（默认 465）
+* 本地开发 SMS_MOCK=1 / MAIL_MOCK=1 时不真发，验证码打日志并回前端。
+*/
+import nodemailer from "nodemailer";
+
+export const mailConfigured = () => Boolean(process.env.SMTP_USER && process.env.SMTP_PASS);
+export const mailMock = () =>
+(process.env.MAIL_MOCK === "1" || process.env.SMS_MOCK === "1") &&!mailConfigured();
+
+export async function sendCodeEmail(to: string, code: string): Promise<void> {
+const transporter = nodemailer.createTransport({
+host: process.env.SMTP_HOST || "smtp.qq.com",
+port: Number(process.env.SMTP_PORT || 465),
+secure: true,
+auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS},
+});
+await transporter.sendMail({
+from: `"写真间" <${process.env.SMTP_USER}>`,
+to,
+subject: `验证码 ${code}`,
+text: `你的写真间登录验证码是 ${code}，5 分钟内有效。如果不是你本人操作，忽略这封邮件即可。`,
+html: `<div style="font-family:sans-serif;line-height:1.8;color:#222">
+<p>你的写真间登录验证码是：</p>
+<p style="font-size:28px;letter-spacing:6px;font-weight:600">${code}</p>
+<p style="color:#888;font-size:13px">5 分钟内有效。如果不是你本人操作，忽略这封邮件即可。</p>
+</div>`,
+});
+}

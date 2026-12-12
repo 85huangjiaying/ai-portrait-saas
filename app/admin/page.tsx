@@ -174,7 +174,7 @@ export default function AdminPage() {
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
         <thead>
           <tr style={{ color: "#999", textAlign: "left" }}>
-            <th style={{ padding: 8 }}>手机号</th>
+            <th style={{ padding: 8 }}>邮箱</th>
             <th>额度</th>
             <th>会员</th>
             <th>已生成</th>

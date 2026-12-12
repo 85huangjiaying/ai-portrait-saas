@@ -257,14 +257,14 @@ export default function Studio({
   }
 
   async function sendLoginCode() {
-    if (!/^1[3-9]\d{9}$/.test(loginPhone.trim())) {
-      toast("请输入正确的 11 位手机号");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginPhone.trim())) {
+      toast("请输入正确的邮箱地址");
       return;
     }
     const r = await fetch("/api/auth/send-code", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone: loginPhone.trim() }),
+      body: JSON.stringify({ email: loginPhone.trim() }),
     });
     const j = await r.json().catch(() => null);
     if (!r.ok || !j?.ok) {
@@ -279,7 +279,7 @@ export default function Studio({
     const r = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone: loginPhone.trim(), code: loginCode.trim() }),
+      body: JSON.stringify({ email: loginPhone.trim(), code: loginCode.trim() }),
     });
     const j = await r.json().catch(() => null);
     if (!r.ok || !j?.ok) {
@@ -1263,16 +1263,16 @@ export default function Studio({
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
           </button>
-          <div className="modal-kicker">Phone login</div>
-          <div className="modal-title">手机号登录</div>
-          <div className="modal-desc">未注册的手机号将自动创建账号，并送 3 套免费额度。</div>
+          <div className="modal-kicker">Email login</div>
+          <div className="modal-title">邮箱登录</div>
+          <div className="modal-desc">未注册的邮箱将自动创建账号，并送 3 套免费额度。验证码会发到你的邮箱。</div>
           <div className="auth-form">
             <input
               className="auth-input"
               value={loginPhone}
-              onChange={(e) => setLoginPhone(e.target.value.replace(/\D/g, "").slice(0, 11))}
-              placeholder="11 位手机号"
-              inputMode="numeric"
+              onChange={(e) => setLoginPhone(e.target.value.trim())}
+              placeholder="你的邮箱地址"
+              inputMode="email"
             />
             <div className="auth-row">
               <input

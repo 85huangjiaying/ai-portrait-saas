@@ -1,6 +1,6 @@
 /**
  * 账号 / 积分 / 套餐核心逻辑。
- * 登录：手机号 + 短信验证码，会话 token 只存哈希，cookie httpOnly。
+ * 登录：邮箱 + 邮件验证码，会话 token 只存哈希，cookie httpOnly。
  */
 import { createHash, randomBytes, randomInt } from "crypto";
 import { query } from "./db";
@@ -26,8 +26,11 @@ export const SIGNUP_CREDITS = 3;
 export const SESSION_COOKIE = "xz_session";
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
-export const isPhone = (s: string) => /^1[3-9]\d{9}$/.test(s);
-export const maskPhone = (p: string) => `${p.slice(0, 3)}****${p.slice(7)}`;
+export const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+export const maskEmail = (e: string) => {
+  const [name, domain] = e.split("@");
+  return `${name.slice(0, 2)}***@${domain || ""}`;
+};
 
 /* ---------------- 验证码 ---------------- */
 
@@ -137,7 +140,7 @@ export async function destroySession(token: string | undefined): Promise<void> {
 
 export function publicUser(u: User) {
   return {
-    phone: maskPhone(u.phone),
+    phone: maskEmail(u.phone),
     credits: u.credits,
     memberPlan: u.member_plan,
     memberUntil: u.member_until,
