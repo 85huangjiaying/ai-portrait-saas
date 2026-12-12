@@ -11,11 +11,18 @@ export const mailMock = () =>
 (process.env.MAIL_MOCK === "1" || process.env.SMS_MOCK === "1") &&!mailConfigured();
 
 export async function sendCodeEmail(to: string, code: string): Promise<void> {
+const port = Number(process.env.SMTP_PORT || 465);
 const transporter = nodemailer.createTransport({
 host: process.env.SMTP_HOST || "smtp.qq.com",
-port: Number(process.env.SMTP_PORT || 465),
-secure: true,
-auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS},
+port,
+secure: port === 465,
+connectionTimeout: 10_000,
+greetingTimeout: 10_000,
+socketTimeout: 20_000,
+auth: {
+user: (process.env.SMTP_USER || "").trim(),
+pass: (process.env.SMTP_PASS || "").trim(),
+},
 });
 await transporter.sendMail({
 from: `"写真间" <${process.env.SMTP_USER}>`,
