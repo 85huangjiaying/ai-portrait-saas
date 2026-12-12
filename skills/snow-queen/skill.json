@@ -1,0 +1,23 @@
+{
+  "id": "snow-queen",
+  "name": "初雪雪女",
+  "subtitle": "雪落在睫毛上的那一下",
+  "tags": ["季节", "雪季"],
+  "cover": "/samples/snow-queen.jpg",
+  "enabled": true,
+  "order": 4,
+  "aspectRatios": ["3:4", "1:1", "9:16"],
+  "estimatedSeconds": 44,
+  "promptFile": "prompt.md",
+  "params": {
+    "size": "2K",
+    "guidance": "portrait",
+    "variations": [
+      "中景，人物站在雪中直视镜头，细雪前景虚化",
+      "近景，睫毛与发梢落着雪粒，冻伤腮红清晰",
+      "半身，人物微微侧头，围巾遮住半张下巴",
+      "七分身，人物站在雪原上，背景松林留白"
+    ],
+    "negative": "文字，Logo，水印，过度磨皮，塑料感皮肤，多余手指"
+  }
+}

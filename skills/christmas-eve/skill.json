@@ -1,0 +1,23 @@
+{
+  "id": "christmas-eve",
+  "name": "平安夜暖光",
+  "subtitle": "窗外的灯串，比任何滤镜都暖",
+  "tags": ["节日", "圣诞"],
+  "cover": "/samples/christmas-eve.jpg",
+  "enabled": true,
+  "order": 1,
+  "aspectRatios": ["3:4", "1:1", "9:16"],
+  "estimatedSeconds": 40,
+  "promptFile": "prompt.md",
+  "params": {
+    "size": "2K",
+    "guidance": "portrait",
+    "variations": [
+      "中景，人物直视镜头，浅景深，背景灯串大面积虚化",
+      "近景特写，人物低头浅笑，暖光从侧后打来",
+      "半身，人物侧脸看向窗外，环境占比更大",
+      "七分身，人物双手捧着热饮靠近下颌，构图偏左留白"
+    ],
+    "negative": "变形的手指，多余肢体，塑料感皮肤，文字，Logo，水印"
+  }
+}

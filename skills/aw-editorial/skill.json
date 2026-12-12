@@ -1,0 +1,23 @@
+{
+  "id": "aw-editorial",
+  "name": "秋冬时尚大片",
+  "subtitle": "像刚从杂志里走出来",
+  "tags": ["时尚", "秋冬"],
+  "cover": "/samples/aw-editorial.jpg",
+  "enabled": true,
+  "order": 3,
+  "aspectRatios": ["3:4", "1:1", "9:16"],
+  "estimatedSeconds": 38,
+  "promptFile": "prompt.md",
+  "params": {
+    "size": "2K",
+    "guidance": "editorial",
+    "variations": [
+      "中景，人物直视镜头，站在水泥墙边，背景纵深清晰",
+      "近景，人物侧脸看向画面外，冷调日光勾轮廓",
+      "半身，走动中的抓拍感，衣摆动势自然",
+      "七分身，人物站定，画面右侧留出大面积空间"
+    ],
+    "negative": "文字，字母，杂志 Logo，水印，畸形手部，过度磨皮"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "halloween-gothic",
+  "name": "万圣哥特夜",
+  "subtitle": "不太吓人，但一定让人记住",
+  "tags": ["节日", "万圣"],
+  "cover": "/samples/halloween-gothic.jpg",
+  "enabled": true,
+  "order": 2,
+  "aspectRatios": ["3:4", "1:1", "9:16"],
+  "estimatedSeconds": 42,
+  "promptFile": "prompt.md",
+  "params": {
+    "size": "2K",
+    "guidance": "costume",
+    "variations": [
+      "中近景，人物直视镜头，烛光在瞳孔里留高光",
+      "特写，眼神上挑，眼影晕染层次清晰可见",
+      "半身，人物侧身回眸，背景南瓜灯与石墙",
+      "近景，人物一只手扶着烛台，指尖细节清楚"
+    ],
+    "negative": "血浆，伤口，恐怖畸形，文字，Logo，水印，多余手指"
+  }
+}
