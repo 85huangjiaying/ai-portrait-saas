@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { compilePrompt, getSkill, getVariation } from "@/lib/skills";
 import { generateOne, providerName, UpstreamError } from "@/lib/providers";
 import { inlineResultImage } from "@/lib/result-image";
+import { assertGeneration } from "@/lib/accounts";
+import { requireUser } from "@/lib/http";
 import type { AspectRatio, IdentityStrength } from "@/lib/types";
 
 /* ============================================================
@@ -81,6 +83,11 @@ export async function POST(request: NextRequest) {
     return fail(400, "INVALID_PAYLOAD", "请求体不是合法 JSON");
   }
 
+  const auth = await requireUser(request);
+  if ("response" in auth) return auth.response;
+  if (!(await assertGeneration(auth.user.id, body.generationId))) {
+    return fail(402, "NO_CREDITS", "额度不足或生成登记已过期，请重新开始");
+  }
   const styleId = typeof body.styleId === "string" ? body.styleId : "";
   const image = typeof body.image === "string" ? body.image : "";
   const aspectRatio = (body.aspectRatio as AspectRatio) || "3:4";

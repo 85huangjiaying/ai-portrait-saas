@@ -51,6 +51,14 @@ interface TaskView {
   meta?: { durationMs: number; estimatedCostCny: number; provider: string; refined: boolean } | null;
 }
 
+interface AccountUser {
+  phone: string;
+  credits: number;
+  memberPlan: string | null;
+  memberUntil: string | null;
+  isMember: boolean;
+}
+
 interface HistoryItem {
   id: string;
   styleId: string;
@@ -150,7 +158,13 @@ export default function Studio({
   const [hsAspect, setHsAspect] = useState<string>("3:4");
   const [hsBeautify, setHsBeautify] = useState<Beautify>("light");
   const [hsNotes, setHsNotes] = useState<string>("");
-  const [credits, setCredits] = useState<number>(3);
+  const [user, setUser] = useState<AccountUser | null>(null);
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [loginPhone, setLoginPhone] = useState("");
+  const [loginCode, setLoginCode] = useState("");
+  const [codeCountdown, setCodeCountdown] = useState(0);
+  const [redeemInput, setRedeemInput] = useState("");
+  const credits = user?.credits ?? 0;
   const [task, setTask] = useState<TaskView | null>(null);
   const [generating, setGenerating] = useState(false);
   const [overlayOpen, setOverlayOpen] = useState(false);
@@ -195,18 +209,7 @@ export default function Studio({
 
   /* ---------- init ---------- */
   useEffect(() => {
-    const rawCredits = window.localStorage.getItem("portrait_credits");
-    if (rawCredits !== null) {
-      const saved = Number(rawCredits);
-      if (Number.isFinite(saved) && saved >= 0) setCredits(saved);
-    }
-
-    try {
-      const raw = window.localStorage.getItem("portrait_history");
-      if (raw) setHistory(JSON.parse(raw) as HistoryItem[]);
-    } catch {
-      /* ignore */
-    }
+    void refreshAccount();
 
     fetch("/api/health")
       .then((r) => r.json())
@@ -221,9 +224,103 @@ export default function Studio({
   }, []);
 
   useEffect(() => {
-    window.localStorage.setItem("portrait_credits", String(credits));
-  }, [credits]);
+    if (codeCountdown <= 0) return;
+    const t = setTimeout(() => setCodeCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [codeCountdown]);
 
+  async function refreshAccount() {
+    try {
+      const r = await fetch("/api/auth/me");
+      const j = await r.json();
+      const u = (j?.data?.user as AccountUser | null) || null;
+      setUser(u);
+      if (u) {
+        const hr = await fetch("/api/history");
+        const hj = await hr.json();
+        const rows = (hj?.data?.history || []) as Array<Record<string, unknown>>;
+        setHistory(
+          rows.map((row) => ({
+            id: String(row.id),
+            styleId: String(row.style_id),
+            name: String(row.style_name || ""),
+            cover: ((row.results as ResultItem[]) || [])[0]?.url || "",
+            time: Number(row.time) || Date.now(),
+            results: (row.results as ResultItem[]) || [],
+            pack: (row.pack as Pack) || "portrait",
+          })),
+        );
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  async function sendLoginCode() {
+    if (!/^1[3-9]\d{9}$/.test(loginPhone.trim())) {
+      toast("请输入正确的 11 位手机号");
+      return;
+    }
+    const r = await fetch("/api/auth/send-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone: loginPhone.trim() }),
+    });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j?.ok) {
+      toast(j?.error?.message || "验证码发送失败");
+      return;
+    }
+    setCodeCountdown(60);
+    toast(j.data.devCode ? `测试验证码 ${j.data.devCode}` : "验证码已发送");
+  }
+
+  async function submitLogin() {
+    const r = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone: loginPhone.trim(), code: loginCode.trim() }),
+    });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j?.ok) {
+      toast(j?.error?.message || "登录失败");
+      return;
+    }
+    setUser(j.data.user as AccountUser);
+    setLoginOpen(false);
+    setLoginCode("");
+    toast("登录成功");
+    void refreshAccount();
+  }
+
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+    setUser(null);
+    setHistory([]);
+    toast("已退出登录");
+  }
+
+  async function submitRedeem() {
+    if (!user) {
+      setPaywallOpen(false);
+      setLoginOpen(true);
+      return;
+    }
+    const r = await fetch("/api/redeem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: redeemInput.trim() }),
+    });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j?.ok) {
+      toast(j?.error?.message || "兑换失败");
+      return;
+    }
+    setRedeemInput("");
+    setPaywallOpen(false);
+    toast(`${j.data.planName}已到账，当前 ${j.data.credits} 次额度`);
+    void refreshAccount();
+  }
   useEffect(() => {
     if (!overlayOpen) return;
     const prev = document.body.style.overflow;
@@ -312,10 +409,30 @@ export default function Studio({
       toast("先选一个风格");
       return;
     }
+    if (!user) {
+      setLoginOpen(true);
+      return;
+    }
     if (credits <= 0) {
       setPaywallOpen(true);
       return;
     }
+
+    const startRes = await fetch("/api/generation/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pack, styleId }),
+    });
+    const startJson = await startRes.json().catch(() => null);
+    if (!startRes.ok || !startJson?.ok) {
+      if (startRes.status === 401) setLoginOpen(true);
+      else if (startRes.status === 402) setPaywallOpen(true);
+      else toast(startJson?.error?.message || "暂时无法开始生成");
+      void refreshAccount();
+      return;
+    }
+    const generationId = startJson.data.generationId as string;
+    setUser((u) => (u ? { ...u, credits: startJson.data.credits as number } : u));
 
     setGenerating(true);
     setOverlayOpen(false);
@@ -380,6 +497,7 @@ export default function Studio({
               count: totalCount,
               mirror: false,
               consent: true,
+              generationId,
             }
           : {
               styleId,
@@ -390,6 +508,7 @@ export default function Studio({
               keepGlasses: true,
               index,
               consent: true,
+              generationId,
             };
       const res = await fetch(endpoint, {
         method: "POST",
@@ -447,6 +566,11 @@ export default function Studio({
     setGenerating(false);
 
     if (results.length === 0) {
+      void fetch("/api/generation/refund", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ generationId }),
+      }).then(() => refreshAccount());
       setTask((t) =>
         t && t.taskId === taskId
           ? {
@@ -485,10 +609,18 @@ export default function Studio({
       },
     };
     setTask(doneTask);
-    setCredits((c) => Math.max(0, c - 1));
     setResultStyleId(styleId);
     setResultPack(currentPack);
     saveHistory(doneTask, taskId, currentPack);
+    void fetch("/api/generation/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        generationId,
+        styleName: allUiStyles.find((x) => x.id === styleId && x.pack === currentPack)?.name || "",
+        results: sorted,
+      }),
+    }).then(() => refreshAccount());
     setTimeout(() => setOverlayOpen(true), 500);
   }
 
@@ -513,15 +645,7 @@ export default function Studio({
       results: data.results,
       pack: packAtSubmit,
     };
-    setHistory((prev) => {
-      const next = [item, ...prev].slice(0, 20);
-      try {
-        window.localStorage.setItem("portrait_history", JSON.stringify(next));
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
+    setHistory((prev) => [item, ...prev].slice(0, 20));
   }
 
   function openHistory(item: HistoryItem) {
@@ -598,9 +722,21 @@ export default function Studio({
           <span className="brand-en">AI Portrait Studio</span>
         </div>
         <div className="nav-right">
-          <span className={`credits ${credits <= 1 ? "low" : ""}`}>
-            <b>{credits}</b> 次额度
-          </span>
+          {user ? (
+            <>
+              <span className="user-phone">{user.phone}</span>
+              <span className={`credits ${credits <= 1 ? "low" : ""}`}>
+                <b>{credits}</b> 次额度
+              </span>
+              <button className="nav-link" onClick={() => void logout()}>
+                退出
+              </button>
+            </>
+          ) : (
+            <button className="nav-link" onClick={() => setLoginOpen(true)}>
+              登录
+            </button>
+          )}
           <button className="nav-link" onClick={() => setPaywallOpen(true)}>
             定价
           </button>
@@ -838,7 +974,7 @@ export default function Studio({
               <div>
                 <div className="section-title">
                   你的作品
-                  <small>最近 {history.length} 组 · 存在本机</small>
+                  <small>最近 {history.length} 组 · 存在你的账号里</small>
                 </div>
               </div>
               <div className="section-desc">只存在这台设备上，不会上传到服务器。</div>
@@ -973,9 +1109,11 @@ export default function Studio({
           <button className="btn-primary" disabled={!canGenerate} onClick={startGeneration}>
             {busy
               ? "生成中"
-              : credits > 0
-                ? "开始生成"
-                : "额度用完，去开通"}
+              : !user
+                ? "登录后开始生成"
+                : credits > 0
+                  ? "开始生成"
+                  : "额度用完，去开通"}
             {!busy && (
               <svg viewBox="0 0 24 24"><path d="M5 12h14m0 0l-6-6m6 6l-6 6" /></svg>
             )}
@@ -1074,7 +1212,7 @@ export default function Studio({
             </svg>
           </button>
           <div className="modal-kicker">Free credits used</div>
-          <div className="modal-title">额度用完了</div>
+          <div className="modal-title">选个套餐继续拍</div>
           <div className="modal-desc">免费额度包含 3 套写真。继续拍，选一个适合自己的方式。</div>
           <div className="plans">
             <div className="plan">
@@ -1094,8 +1232,67 @@ export default function Studio({
               <div className="plan-note">每月 20 套<br />2K 原图 + 优先队列</div>
             </div>
           </div>
+          <div className="redeem-box">
+            <div className="redeem-title">已有兑换码</div>
+            <div className="redeem-desc">
+              添加客服微信购买套餐，付款后会发你兑换码，在这里填入即可到账。
+            </div>
+            <div className="auth-row">
+              <input
+                className="auth-input"
+                value={redeemInput}
+                onChange={(e) => setRedeemInput(e.target.value.toUpperCase())}
+                placeholder="XZ-XXXX-XXXX"
+              />
+              <button className="auth-send" onClick={() => void submitRedeem()}>
+                兑换
+              </button>
+            </div>
+          </div>
           <div className="modal-foot">
-            本期为演示版本，暂未接入支付。正式版支持随时取消、未消耗额度 7 天无理由退款。
+            注册即送 3 套免费额度。未消耗额度 7 天内可联系客服退款。
+          </div>
+        </div>
+      </div>
+
+      {/* LOGIN */}
+      <div className={`modal ${loginOpen ? "show" : ""}`} onClick={(e) => e.target === e.currentTarget && setLoginOpen(false)}>
+        <div className="modal-card" style={{ maxWidth: 420 }}>
+          <button className="modal-close" onClick={() => setLoginOpen(false)} aria-label="关闭">
+            <svg viewBox="0 0 24 24" width="14" height="14" stroke="#9A9188" strokeWidth="1.8" fill="none">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+          <div className="modal-kicker">Phone login</div>
+          <div className="modal-title">手机号登录</div>
+          <div className="modal-desc">未注册的手机号将自动创建账号，并送 3 套免费额度。</div>
+          <div className="auth-form">
+            <input
+              className="auth-input"
+              value={loginPhone}
+              onChange={(e) => setLoginPhone(e.target.value.replace(/\D/g, "").slice(0, 11))}
+              placeholder="11 位手机号"
+              inputMode="numeric"
+            />
+            <div className="auth-row">
+              <input
+                className="auth-input"
+                value={loginCode}
+                onChange={(e) => setLoginCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="6 位验证码"
+                inputMode="numeric"
+              />
+              <button
+                className="auth-send"
+                disabled={codeCountdown > 0}
+                onClick={() => void sendLoginCode()}
+              >
+                {codeCountdown > 0 ? `${codeCountdown}s 后重发` : "获取验证码"}
+              </button>
+            </div>
+            <button className="btn-primary auth-submit" onClick={() => void submitLogin()}>
+              登录
+            </button>
           </div>
         </div>
       </div>
